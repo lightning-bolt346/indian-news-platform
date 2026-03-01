@@ -1,0 +1,44 @@
+name: NagarDrishti Intelligence Sync API
+
+on:
+  schedule:
+    # Run every 15 minutes to keep it hyper-real-time without server costs
+    - cron: '*/15 * * * *'
+  workflow_dispatch: # Allow manual triggers
+
+jobs:
+  fetch-and-generate:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          
+      - name: Install Dependencies
+        run: npm ci
+        
+      - name: Run AI Intelligence Pipeline
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: npx tsx src/scripts/fetch-intelligence.ts
+        
+      - name: Commit Generated JSON back to repository
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "NagarDrishti Intelligence Bot"
+          # Only add the generated JSON directory
+          git add public/data/generated/
+          # If there are changes, commit them
+          git diff-index --quiet HEAD || git commit -m "chore(data): auto-sync intelligence feeds [skip ci]"
+          
+      - name: Push updates
+        uses: ad-m/github-push-action@master
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          branch: ${{ github.ref }}
